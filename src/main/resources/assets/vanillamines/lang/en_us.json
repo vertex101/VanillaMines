@@ -1,0 +1,7 @@
+{
+  "item.vanillamines.staircase_kit": "Staircase Kit",
+  "item.vanillamines.staircase_kit.nothing_to_dig": "There is nothing to dig here",
+  "item.vanillamines.staircase_kit.not_allowed": "The staircase would go through a protected area",
+  "vanillamines.configuration.flatBedrock": "Flat bedrock in new chunks",
+  "vanillamines.configuration.flatBedrock.tooltip": "Make bedrock one flat layer in newly generated chunks of the Overworld and the Nether. Chunks that already exist are never changed."
+}
