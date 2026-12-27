@@ -16,6 +16,7 @@ Bedrock is one flat layer in the Overworld and on the floor and roof of the Neth
 - `gradlew runClient`: start the game with the mod
 - `gradlew runGameTestServer`: run the in-game tests
 - `gradlew runVisualCheck`: dig a staircase in a normal world and save screenshots to `run/visual/screenshots`
+- `gradlew runGallery`: use a kit in a normal world and save pictures for the store pages to `run/gallery/screenshots`
 - `gradlew build`: build the jar into `build/libs`
 
 ## License
