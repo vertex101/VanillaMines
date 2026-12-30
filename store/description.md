@@ -1,30 +1,40 @@
 # Vanilla Mines
 
-Right-click the ground and get a finished staircase all the way down to bedrock.
+One-use kits that dig a whole mine for you: a staircase down to bedrock, long tunnels, and a room to set up in.
 
-No more digging straight down or running out of torches halfway. Craft a **Staircase Kit** in your first few minutes, use it once, and walk down to diamond level.
+No more digging straight down or running out of torches halfway. Craft a **Staircase Kit** in your first few minutes, right-click the ground, and walk down to diamond level.
+
+## The kits
+
+- **Staircase Kit:** use it on the ground. Digs real stairs all the way to bedrock, 3 blocks wide, with 4 open blocks above every step so you don't hit your head.
+- **Tunnel Kit:** use it on a wall. Digs a level tunnel 3 wide, 3 tall and 64 long, and puts down a floor where it crosses a cave. At the bottom of a staircase it carries on level with the last step.
+- **Mine Room Kit:** use it on a wall. Digs a 9x9 room behind it, 4 tall, with a doorway. Holes in its walls, floor and ceiling are filled in, so nothing wanders in from a cave.
 
 ## Features
 
-- **A real staircase.** 3 blocks wide with proper stairs, and 4 open blocks above every step so you don't hit your head.
-- **Lit all the way down.** Torches on both walls, plus a pair at the bottom where you start mining.
-- **Water and lava stay out.** Anything next to the staircase that could flow in is walled off, and loose sand or gravel in the ceiling is replaced.
+- **See it before you dig.** While you hold a kit, an outline shows where it will dig, even through walls. It turns red if bedrock is in the way.
+- **Lit all the way.** Every kit puts torches on the walls.
+- **Water and lava stay out.** Anything next to the kit's path that could flow in is walled off, and loose sand or gravel in the ceiling is replaced.
 - **You get the ores.** Ores in the way drop at your feet. So do chests and other containers, with everything inside them.
 - **Flat bedrock.** Newly generated chunks have one flat layer of bedrock in the Overworld, and on the floor and roof of the Nether. You can turn this off.
 
 ## Getting started
 
-1. Craft a **Staircase Kit**.
-2. Face the way you want the staircase to go.
-3. Right-click the ground.
+1. Craft a **Staircase Kit**, face the way you want to go, and right-click the ground.
+2. Walk down, and use a **Tunnel Kit** on the wall at the bottom.
+3. Use a **Mine Room Kit** on the side of the tunnel for your chests, furnaces and bed.
 
-Each kit digs one staircase. If there's nothing to dig where you click, you keep the kit.
+Each kit digs once. If it can't dig where you click, you keep it.
 
-## Recipe
+## Recipes
 
-| Item | Ingredients | Makes |
-|---|---|---|
-| Staircase Kit | Stone pickaxe in the top middle, a torch on each side of it, 6 cobblestone below | 1 |
+T = torch, P = stone pickaxe, C = cobblestone
+
+| Kit | Top row | Middle row | Bottom row |
+|---|---|---|---|
+| Staircase Kit | T P T | C C C | C C C |
+| Tunnel Kit | C C C | T P T | C C C |
+| Mine Room Kit | T C T | C P C | T C T |
 
 A worn pickaxe works too, and so does cobbled deepslate or blackstone instead of cobblestone.
 
@@ -32,14 +42,22 @@ A worn pickaxe works too, and so does cobbled deepslate or blackstone instead of
 
 Only chunks that generate after you add the mod are flat. Places you've already explored are never changed, and superflat worlds and the End are left alone.
 
-To turn it off, open the Mods menu, choose Vanilla Mines and click Config, or set `flatBedrock` to `false` in `config/vanillamines-local.toml`. On a server, the server's setting counts. Chunks that already generated flat stay flat.
+Chunks that already generated flat stay flat if you turn it off later.
+
+## Settings
+
+Open the Mods menu, choose Vanilla Mines and click Config, or edit the files in the `config` folder:
+
+- `flatBedrock` in `vanillamines-local.toml`. On a server, the server's setting counts.
+- `showPreview` in `vanillamines-client.toml`, for each player.
 
 ## Good to know
 
 - The staircase goes one block forward for every block down, so from the surface it's about 130 blocks long.
-- Stone, dirt and other plain blocks it digs out are not dropped.
-- If it passes through a cave, the sides stay open to the cave.
-- It digs through anything breakable in its path, including buildings, so check which way you're facing.
+- Kits dig through anything breakable in their path, including buildings, so check the outline first.
+- A Mine Room Kit also closes openings to your own tunnels, except at its doorway.
+- Stone, dirt and other plain blocks are not dropped.
+- Where a staircase or tunnel passes through a cave, its sides stay open to the cave.
 - Spawn protection and the world border are respected. Land claims from other mods are not checked.
 
 ## Requirements

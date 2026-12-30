@@ -27,7 +27,6 @@ import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StairBlock;
-import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
@@ -39,7 +38,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
-/** Drives the gallery run: uses a kit in a normal world, takes the pictures for the mod's store pages, and quits. */
+/** Drives the gallery run: uses the kits in a normal world, takes the pictures for the mod's store pages, and quits. */
 @EventBusSubscriber(modid = VanillaMines.MOD_ID, value = Dist.CLIENT)
 public final class GalleryShots {
     private static final boolean ENABLED = Boolean.getBoolean("vanillamines.gallery");
@@ -77,31 +76,39 @@ public final class GalleryShots {
             case 5 -> minecraft.gui.hud.toggle();
             case 20 -> onServer(minecraft, GalleryShots::findMeadow);
             // Time for the land around it to generate.
-            case 240 -> onServer(minecraft, GalleryShots::dig);
-            case 290 -> minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
-            case 300 -> shoot(minecraft, "ores_come_to_you");
-            case 301 -> minecraft.gui.screen().onClose();
-            case 302 -> onServer(minecraft, GalleryShots::openCraftingTable);
-            case 320 -> shoot(minecraft, "recipe");
+            case 225 -> onServer(minecraft, GalleryShots::holdKitOverGround);
+            case 260 -> shoot(minecraft, "preview");
+            case 261 -> onServer(minecraft, GalleryShots::dig);
+            case 310 -> minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
+            case 320 -> shoot(minecraft, "ores_come_to_you");
             case 321 -> minecraft.gui.screen().onClose();
-            case 322 -> onServer(minecraft, GalleryShots::prepareCamera);
-            case 323 -> look(minecraft, 2.8, 3.2, -4.5, 26, 25);
-            case 370 -> shoot(minecraft, "entrance");
-            case 371 -> look(minecraft, 0.5, -10, 11.5, 0, 38);
-            case 410 -> shoot(minecraft, "going_down");
-            case 411 -> look(minecraft, 0.5, -17, 18.5, 180, -38);
-            case 450 -> shoot(minecraft, "looking_up");
-            case 451 -> onServer(minecraft, GalleryShots::digRoom);
-            case 452 -> look(minecraft, 2.6, 2.8 - steps, steps + 9, 166, 12);
-            case 500 -> shoot(minecraft, "flat_bedrock");
-            case 501 -> {
+            case 322 -> onServer(minecraft, player -> openCraftingTable(player, "TPTCCCCCC"));
+            case 340 -> shoot(minecraft, "recipe_staircase");
+            case 341 -> onServer(minecraft, player -> fillGrid(player, "CCCTPTCCC"));
+            case 355 -> shoot(minecraft, "recipe_tunnel");
+            case 356 -> onServer(minecraft, player -> fillGrid(player, "TCTCPCTCT"));
+            case 370 -> shoot(minecraft, "recipe_room");
+            case 371 -> minecraft.gui.screen().onClose();
+            case 372 -> onServer(minecraft, GalleryShots::digTunnelAndRoom);
+            case 380 -> onServer(minecraft, GalleryShots::prepareCamera);
+            case 381 -> look(minecraft, 2.8, 3.2, -4.5, 26, 25);
+            case 430 -> shoot(minecraft, "entrance");
+            case 431 -> look(minecraft, 0.5, -10, 11.5, 0, 38);
+            case 470 -> shoot(minecraft, "going_down");
+            case 471 -> look(minecraft, 0.5, -17, 18.5, 180, -38);
+            case 510 -> shoot(minecraft, "looking_up");
+            case 511 -> look(minecraft, 0.1, 0.2 - steps + 1, steps + 0.6, 0, 6);
+            case 550 -> shoot(minecraft, "tunnel");
+            case 551 -> look(minecraft, 11.3, 1.2 - steps + 1, steps - 1 + 10.3, 132, 14);
+            case 590 -> shoot(minecraft, "mine_room");
+            case 591 -> {
                 // Otherwise the game skips drawing land it still takes for hidden.
                 minecraft.smartCull = false;
                 onServer(minecraft, GalleryShots::cutOpen);
             }
-            case 502 -> look(minecraft, 27, -13, 17, 90, 5);
-            case 680 -> shoot(minecraft, "cutaway");
-            case 690 -> minecraft.stop();
+            case 592 -> look(minecraft, 27, -13, 17, 90, 5);
+            case 770 -> shoot(minecraft, "cutaway");
+            case 780 -> minecraft.stop();
             default -> {}
         }
     }
@@ -165,47 +172,48 @@ public final class GalleryShots {
         LogUtils.getLogger().info("GALLERY dug {} steps", steps);
     }
 
-    private static void openCraftingTable(ServerPlayer player) {
+    private static void holdKitOverGround(ServerPlayer player) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.STAIRCASE_KIT.get()));
+        player.teleportTo(player.level(), start.getX() + 0.5, start.getY() + 1, start.getZ() - 2.6, Set.of(), 0, 27, true);
+    }
+
+    /** The recipe's grid from left to right and top to bottom: Torch, stone Pickaxe or Cobblestone. */
+    private static void openCraftingTable(ServerPlayer player, String recipe) {
         BlockPos table = player.blockPosition().west(2);
         player.level().setBlockAndUpdate(table, Blocks.CRAFTING_TABLE.defaultBlockState());
         player.openMenu(player.level().getBlockState(table).getMenuProvider(player.level(), table));
-        Item[] recipe = {
-                Items.TORCH, Items.STONE_PICKAXE, Items.TORCH,
-                Items.COBBLESTONE, Items.COBBLESTONE, Items.COBBLESTONE,
-                Items.COBBLESTONE, Items.COBBLESTONE, Items.COBBLESTONE};
-        for (int slot = 0; slot < recipe.length; slot++) {
+        fillGrid(player, recipe);
+    }
+
+    private static void fillGrid(ServerPlayer player, String recipe) {
+        for (int slot = 0; slot < recipe.length(); slot++) {
+            Item item = switch (recipe.charAt(slot)) {
+                case 'T' -> Items.TORCH;
+                case 'P' -> Items.STONE_PICKAXE;
+                default -> Items.COBBLESTONE;
+            };
             // Slot 0 is the result.
-            player.containerMenu.getSlot(slot + 1).set(new ItemStack(recipe[slot]));
+            player.containerMenu.getSlot(slot + 1).set(new ItemStack(item));
         }
+    }
+
+    /** Carries on from the last stair with the other two kits. */
+    private static void digTunnelAndRoom(ServerPlayer player) {
+        player.level().setBlockAndUpdate(player.blockPosition().west(2), Blocks.AIR.defaultBlockState());
+        BlockPos bottom = start.south(steps - 1).below(steps - 1);
+        useOnWall(player, ModItems.TUNNEL_KIT.get(), bottom, 0.5, bottom.south().above(), Direction.NORTH);
+        useOnWall(player, ModItems.ROOM_KIT.get(), bottom.south(6), 0, bottom.offset(2, 1, 6), Direction.WEST);
+    }
+
+    private static void useOnWall(ServerPlayer player, Item kit, BlockPos from, double height, BlockPos wall, Direction face) {
+        player.teleportTo(player.level(), from.getX() + 0.5, from.getY() + height, from.getZ() + 0.75, Set.of(), face.getOpposite().toYRot(), 0, true);
+        ItemStack stack = new ItemStack(kit);
+        player.setItemInHand(InteractionHand.OFF_HAND, stack);
+        stack.useOn(new UseOnContext(player, InteractionHand.OFF_HAND, new BlockHitResult(Vec3.atCenterOf(wall), face, wall, false)));
     }
 
     private static void prepareCamera(ServerPlayer player) {
-        player.level().setBlockAndUpdate(player.blockPosition().west(2), Blocks.AIR.defaultBlockState());
         player.setGameMode(GameType.SPECTATOR);
-    }
-
-    /** A small mined-out room at the bottom, to show the bedrock floor. */
-    private static void digRoom(ServerPlayer player) {
-        ServerLevel level = player.level();
-        BlockPos corner = start.south(steps).below(steps - 1);
-        for (BlockPos pos : BlockPos.betweenClosed(corner.offset(-6, 0, -1), corner.offset(6, 4, 10))) {
-            boolean wall = Math.abs(pos.getX() - corner.getX()) == 6 || pos.getY() == corner.getY() + 4 || pos.getZ() == corner.getZ() + 10;
-            if (pos.getZ() < corner.getZ()) {
-                continue;
-            }
-            if (!wall) {
-                level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
-            } else if (!level.getBlockState(pos).isSolidRender()) {
-                level.setBlockAndUpdate(pos, Blocks.DEEPSLATE.defaultBlockState());
-            }
-        }
-        for (int z : new int[] {2, 7}) {
-            level.setBlockAndUpdate(corner.offset(-5, 2, z), Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, Direction.EAST));
-            level.setBlockAndUpdate(corner.offset(5, 2, z), Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, Direction.WEST));
-        }
-        for (int x : new int[] {-3, 3}) {
-            level.setBlockAndUpdate(corner.offset(x, 2, 0), Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, Direction.SOUTH));
-        }
     }
 
     /** Takes away the land on the east side, up to the staircase, to show it from the side. */

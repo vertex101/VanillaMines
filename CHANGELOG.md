@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 (2026-12-30)
+
+- **Tunnel Kit:** right-click a wall to dig a straight tunnel, 3 wide, 3 tall and 64 long, with torches and a floor across caves. At the bottom of a staircase it carries on level with the last stair.
+- **Mine Room Kit:** right-click a wall to dig a lit 9x9 room behind it, 4 tall, with a doorway. Holes in its walls, floor and ceiling are filled in.
+- **Preview:** while you hold a kit, an outline shows where it will dig, also through walls. It turns red when bedrock is in the way. You can turn it off in the config.
+- Both new kits keep out water and lava and bring you ores and chests, like the Staircase Kit.
+
 ## 0.1.0 (2026-12-26)
 
 First release, for Minecraft 26.3 on NeoForge.

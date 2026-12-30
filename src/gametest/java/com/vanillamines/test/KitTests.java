@@ -1,11 +1,17 @@
 package com.vanillamines.test;
 
 import com.vanillamines.VanillaMines;
+import com.vanillamines.client.DigPreview;
+import com.vanillamines.mine.Excavation;
+import com.vanillamines.mine.MineRoom;
 import com.vanillamines.mine.Staircase;
+import com.vanillamines.mine.Tunnel;
 import com.vanillamines.registry.ModItems;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -20,6 +26,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
@@ -41,25 +48,36 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 @EventBusSubscriber(modid = VanillaMines.MOD_ID)
-public final class StaircaseTests {
+public final class KitTests {
     private static final Map<String, Consumer<GameTestHelper>> TESTS = new LinkedHashMap<>();
     /** Bedrock is this far below the surface in the ground the tests make, so there is room for this many steps. */
     private static final int DEPTH = 12;
     private static final int SURFACE = 100;
 
     static {
-        TESTS.put("digs_to_bedrock_every_way", StaircaseTests::digsToBedrockEveryWay);
+        TESTS.put("digs_to_bedrock_every_way", KitTests::digsToBedrockEveryWay);
         TESTS.put("keeps_water_and_lava_out", helper -> staysOpen(helper, 1000, Blocks.WATER, Blocks.LAVA));
         TESTS.put("holds_back_sand_and_gravel", helper -> staysOpen(helper, 2000, Blocks.SAND, Blocks.GRAVEL));
-        TESTS.put("chests_drop_contents", StaircaseTests::chestsDropContents);
-        TESTS.put("only_ores_drop", StaircaseTests::onlyOresDrop);
-        TESTS.put("torches_need_a_wall", StaircaseTests::torchesNeedAWall);
-        TESTS.put("item_is_used_up", StaircaseTests::itemIsUsedUp);
-        TESTS.put("bedrock_wastes_nothing", StaircaseTests::bedrockWastesNothing);
-        TESTS.put("recipe_crafts", StaircaseTests::recipeCrafts);
+        TESTS.put("chests_drop_contents", KitTests::chestsDropContents);
+        TESTS.put("only_ores_drop", KitTests::onlyOresDrop);
+        TESTS.put("torches_need_a_wall", KitTests::torchesNeedAWall);
+        TESTS.put("item_is_used_up", KitTests::itemIsUsedUp);
+        TESTS.put("bedrock_wastes_nothing", KitTests::bedrockWastesNothing);
+        TESTS.put("recipe_crafts", KitTests::recipeCrafts);
+        TESTS.put("tunnel_through_stone", helper -> tunnel(helper, 9000, Blocks.STONE));
+        TESTS.put("tunnel_bridges_caves", helper -> tunnel(helper, 9200, Blocks.AIR));
+        TESTS.put("tunnel_keeps_lava_out", helper -> tunnel(helper, 9400, Blocks.LAVA));
+        TESTS.put("tunnel_holds_back_gravel", helper -> tunnel(helper, 9600, Blocks.GRAVEL));
+        TESTS.put("room_in_stone", helper -> room(helper, 10000, Blocks.STONE));
+        TESTS.put("room_closes_cave_walls", helper -> room(helper, 10200, Blocks.AIR));
+        TESTS.put("room_keeps_water_out", helper -> room(helper, 10400, Blocks.WATER));
+        TESTS.put("wall_kits_need_a_wall", KitTests::wallKitsNeedAWall);
+        TESTS.put("wall_kits_stop_at_bedrock", KitTests::wallKitsStopAtBedrock);
+        TESTS.put("entrance_continues_from_stairs", KitTests::entranceContinuesFromStairs);
+        TESTS.put("preview_outlines", KitTests::previewOutlines);
     }
 
-    private StaircaseTests() {}
+    private KitTests() {}
 
     @SubscribeEvent
     static void registerFunctions(RegisterEvent event) {
@@ -78,8 +96,8 @@ public final class StaircaseTests {
         int x = 3000;
         for (Direction direction : Direction.Plane.HORIZONTAL) {
             BlockPos start = ground(helper, x += 100, Blocks.STONE, Blocks.STONE);
-            Staircase staircase = Staircase.plan(helper.getLevel(), start, direction);
-            helper.assertValueEqual(staircase.steps(), DEPTH, "steps");
+            Excavation staircase = Staircase.plan(helper.getLevel(), start, direction);
+            helper.assertValueEqual(staircase.length(), DEPTH, "steps");
             staircase.dig(Vec3.atCenterOf(start.above()));
             check(helper, start, direction);
         }
@@ -175,19 +193,160 @@ public final class StaircaseTests {
         helper.succeed();
     }
 
+    /** A block of the material in the air, with a stone front that is one block thick. Returns the middle of the front, with a floor before it. */
+    private static BlockPos wall(GameTestHelper helper, int x, Block material, int depth) {
+        ServerLevel level = helper.getLevel();
+        BlockPos front = new BlockPos(x, SURFACE, 8);
+        for (BlockPos pos : BlockPos.betweenClosed(front.offset(-8, -4, -4), front.offset(8, 9, depth + 3))) {
+            int z = pos.getZ() - front.getZ();
+            boolean rim = z == 0 || z == depth + 3 || Math.abs(pos.getX() - x) == 8 || pos.getY() == SURFACE - 4 || pos.getY() == SURFACE + 9;
+            Block block = z < 0 ? (pos.getY() < SURFACE ? Blocks.STONE : Blocks.AIR) : rim ? Blocks.STONE : material;
+            level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        }
+        return front;
+    }
+
+    private static Player playerBefore(GameTestHelper helper, BlockPos front, Item kit) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(front.getX() + 0.5, front.getY(), front.getZ() - 1.5);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(kit, 2));
+        return player;
+    }
+
+    private static void click(Player player, BlockPos pos, Direction face) {
+        player.getMainHandItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(pos), face, pos, false)));
+    }
+
+    private static void tunnel(GameTestHelper helper, int x, Block material) {
+        ServerLevel level = helper.getLevel();
+        BlockPos front = wall(helper, x, material, Tunnel.LENGTH);
+        for (int chunk = front.getZ() >> 4; chunk <= front.getZ() + Tunnel.LENGTH >> 4; chunk++) {
+            level.setChunkForced(x >> 4, chunk, true);
+        }
+        level.setBlockAndUpdate(front.south(5).above(), Blocks.DIAMOND_ORE.defaultBlockState());
+        Player player = playerBefore(helper, front, ModItems.TUNNEL_KIT.get());
+        // At eye level: the floor must still be level with the player's.
+        click(player, front.above(), Direction.NORTH);
+        helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "kits left");
+        helper.assertTrue(level.getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(1)).stream()
+                .anyMatch(item -> item.getItem().is(Items.DIAMOND)), "diamond at the player's feet");
+        helper.runAfterDelay(100, () -> {
+            int torches = 0;
+            for (int step = 0; step < Tunnel.LENGTH; step++) {
+                for (int side = -1; side <= 1; side++) {
+                    BlockPos bottom = front.offset(side, 0, step);
+                    helper.assertTrue(level.getBlockState(bottom.below()).isCollisionShapeFullBlock(level, bottom.below()), "floor at " + step);
+                    for (int up = 0; up < Tunnel.HEIGHT; up++) {
+                        BlockState state = level.getBlockState(bottom.above(up));
+                        torches += state.is(Blocks.WALL_TORCH) ? 1 : 0;
+                        helper.assertTrue(state.isAir() || state.is(Blocks.WALL_TORCH), "open at " + step + ", found " + state);
+                    }
+                }
+            }
+            // In open air there is only the front wall, and nothing to hold torches further on.
+            helper.assertTrue(material == Blocks.AIR || torches == 18, "torches, found " + torches);
+            helper.assertTrue(!level.getBlockState(front.south(Tunnel.LENGTH)).is(Blocks.WALL_TORCH), "ends in time");
+            helper.succeed();
+        });
+    }
+
+    private static void room(GameTestHelper helper, int x, Block material) {
+        ServerLevel level = helper.getLevel();
+        BlockPos front = wall(helper, x, material, MineRoom.SIZE + 2);
+        level.setChunkForced(x >> 4, 0, true);
+        level.setChunkForced(x >> 4, 1, true);
+        level.setChunkForced((x >> 4) - 1, 0, true);
+        level.setChunkForced((x >> 4) - 1, 1, true);
+        Player player = playerBefore(helper, front, ModItems.ROOM_KIT.get());
+        click(player, front.above(2), Direction.NORTH);
+        helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "kits left");
+        helper.runAfterDelay(100, () -> {
+            int torches = 0;
+            for (BlockPos pos : BlockPos.betweenClosed(front.offset(-5, -1, 1), front.offset(5, 4, 10))) {
+                int side = Math.abs(pos.getX() - x);
+                int up = pos.getY() - SURFACE;
+                int step = pos.getZ() - front.getZ();
+                BlockState state = level.getBlockState(pos);
+                int outside = (side == 5 ? 1 : 0) + (up == -1 || up == 4 ? 1 : 0) + (step == 10 ? 1 : 0);
+                if (outside == 0) {
+                    torches += state.is(Blocks.WALL_TORCH) ? 1 : 0;
+                    helper.assertTrue(state.isAir() || state.is(Blocks.WALL_TORCH), "open inside, found " + state);
+                } else if (outside == 1) {
+                    helper.assertTrue(state.isCollisionShapeFullBlock(level, pos), "closed all around, found " + state);
+                }
+            }
+            helper.assertValueEqual(torches, 8, "torches");
+            for (int up = 0; up < MineRoom.DOOR_HEIGHT; up++) {
+                helper.assertTrue(level.getBlockState(front.offset(1, up, 0)).isAir() && level.getBlockState(front.offset(0, up, -1)).isAir(), "open doorway");
+            }
+            helper.succeed();
+        });
+    }
+
+    private static void wallKitsNeedAWall(GameTestHelper helper) {
+        BlockPos front = wall(helper, 11000, Blocks.STONE, 12);
+        for (Item kit : List.of(ModItems.TUNNEL_KIT.get(), ModItems.ROOM_KIT.get())) {
+            Player player = playerBefore(helper, front, kit);
+            click(player, front.north().below(), Direction.UP);
+            helper.assertValueEqual(player.getMainHandItem().getCount(), 2, "kits left");
+        }
+        helper.assertTrue(helper.getLevel().getBlockState(front.north().below()).is(Blocks.STONE), "floor is whole");
+        helper.succeed();
+    }
+
+    private static void wallKitsStopAtBedrock(GameTestHelper helper) {
+        BlockPos front = wall(helper, 11200, Blocks.STONE, 12);
+        helper.getLevel().setBlockAndUpdate(front.south(3), Blocks.BEDROCK.defaultBlockState());
+        for (Item kit : List.of(ModItems.TUNNEL_KIT.get(), ModItems.ROOM_KIT.get())) {
+            Player player = playerBefore(helper, front, kit);
+            click(player, front, Direction.NORTH);
+            helper.assertValueEqual(player.getMainHandItem().getCount(), 2, "kits left");
+        }
+        helper.assertTrue(helper.getLevel().getBlockState(front).is(Blocks.STONE), "wall is whole");
+        helper.succeed();
+    }
+
+    /** From the high half of the last stair the tunnel must start level with the stair, not one block up. */
+    private static void entranceContinuesFromStairs(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos front = wall(helper, 11400, Blocks.STONE, 12);
+        BlockPos stair = front.north();
+        level.setBlockAndUpdate(stair, Blocks.COBBLESTONE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH));
+        for (double height : new double[] {0.5, 1}) {
+            Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+            player.setPos(stair.getX() + 0.5, stair.getY() + height, stair.getZ() + (height == 1 ? 0.2 : 0.8));
+            Excavation plan = ModItems.TUNNEL_KIT.get().plan(level, player, front.above(), Direction.NORTH);
+            helper.assertTrue(plan.dugBlocks().contains(front) && !plan.dugBlocks().contains(front.above(3)), "level with the stair from height " + height);
+        }
+        helper.succeed();
+    }
+
+    private static void previewOutlines(GameTestHelper helper) {
+        // A box has 12 edges, however long it is. An L has 18.
+        Set<BlockPos> box = new HashSet<>();
+        BlockPos.betweenClosed(0, 0, 0, 2, 2, 63).forEach(pos -> box.add(pos.immutable()));
+        helper.assertValueEqual(DigPreview.outline(box).size(), 12, "lines of a box");
+        Set<BlockPos> corner = Set.of(BlockPos.ZERO, BlockPos.ZERO.east(), BlockPos.ZERO.above());
+        helper.assertValueEqual(DigPreview.outline(corner).size(), 18, "lines of an L");
+        helper.succeed();
+    }
+
     private static void recipeCrafts(GameTestHelper helper) {
         ItemStack torch = new ItemStack(Items.TORCH);
         ItemStack stone = new ItemStack(Items.COBBLESTONE);
         // A worn pickaxe is fine too.
         ItemStack pickaxe = new ItemStack(Items.STONE_PICKAXE);
         pickaxe.setDamageValue(50);
-        var input = CraftingInput.of(3, 3, List.of(
-                torch, pickaxe, torch,
-                stone, stone, stone,
-                stone, stone, stone));
-        var recipe = helper.getLevel().recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel());
-        helper.assertTrue(recipe.isPresent() && recipe.get().value().assemble(input).is(ModItems.STAIRCASE_KIT.get()), "recipe makes a kit");
+        crafts(helper, ModItems.STAIRCASE_KIT.get(), torch, pickaxe, torch, stone, stone, stone, stone, stone, stone);
+        crafts(helper, ModItems.TUNNEL_KIT.get(), stone, stone, stone, torch, pickaxe, torch, stone, stone, stone);
+        crafts(helper, ModItems.ROOM_KIT.get(), torch, stone, torch, stone, pickaxe, stone, torch, stone, torch);
         helper.succeed();
+    }
+
+    private static void crafts(GameTestHelper helper, Item result, ItemStack... grid) {
+        var input = CraftingInput.of(3, 3, List.of(grid));
+        var recipe = helper.getLevel().recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel());
+        helper.assertTrue(recipe.isPresent() && recipe.get().value().assemble(input).is(result), "recipe makes " + result);
     }
 
     /** Uses one of two kits on the top of a block, looking south. */

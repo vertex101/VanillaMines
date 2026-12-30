@@ -16,6 +16,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
@@ -67,7 +68,9 @@ public final class VisualCheck {
 
         minecraft.options.pauseOnLostFocus = false;
         switch (++ticks) {
-            case 60 -> onServer(minecraft, VisualCheck::dig);
+            case 40 -> onServer(minecraft, VisualCheck::prepare);
+            case 75 -> shoot(minecraft, "0_staircase_preview");
+            case 76 -> onServer(minecraft, VisualCheck::dig);
             case 120 -> onServer(minecraft, player -> view(player, -4, 3.5, 25));
             case 180 -> shoot(minecraft, "1_entrance");
             case 181 -> onServer(minecraft, player -> view(player, 20, 1, 40));
@@ -78,7 +81,23 @@ public final class VisualCheck {
             case 420 -> shoot(minecraft, "4_bottom");
             case 421 -> onServer(minecraft, VisualCheck::check);
             case 422 -> onServer(minecraft, VisualCheck::checkBedrock);
-            case 440 -> onServer(minecraft, player -> minecraft.execute(minecraft::stop));
+            // The rest of the mine, with real clicks at the wall the player looks at.
+            case 423 -> onServer(minecraft, player -> hold(player, ModItems.TUNNEL_KIT.get(), steps - 1, 0.75, 0, 10));
+            case 455 -> shoot(minecraft, "5_tunnel_preview");
+            case 456 -> click(minecraft);
+            case 466 -> onServer(minecraft, player -> hold(player, ModItems.ROOM_KIT.get(), steps + 5, 0.5, -90, 10));
+            case 500 -> shoot(minecraft, "6_room_preview");
+            case 501 -> click(minecraft);
+            case 511 -> onServer(minecraft, player -> hold(player, ModItems.TUNNEL_KIT.get(), steps + 1, 0.5, 0, 5));
+            case 550 -> shoot(minecraft, "7_tunnel");
+            case 551 -> onServer(minecraft, player -> {
+                BlockPos bottom = step(steps - 1);
+                player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                player.teleportTo(player.level(), bottom.getX() + 3.0, bottom.getY(), bottom.getZ() + 6.5, Set.of(), -90, 8, true);
+            });
+            case 590 -> shoot(minecraft, "8_room");
+            case 591 -> onServer(minecraft, VisualCheck::checkMine);
+            case 610 -> onServer(minecraft, player -> minecraft.execute(minecraft::stop));
             default -> {}
         }
     }
@@ -93,7 +112,7 @@ public final class VisualCheck {
                 minecraft.gui.screen());
     }
 
-    private static void dig(ServerPlayer player) {
+    private static void prepare(ServerPlayer player) {
         ServerLevel level = player.level();
         player.getAbilities().flying = true;
         player.onUpdateAbilities();
@@ -103,6 +122,12 @@ public final class VisualCheck {
         while (level.getBlockState(start).is(BlockTags.LOGS) || level.getBlockState(start).isAir()) {
             start = start.below();
         }
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.STAIRCASE_KIT.get()));
+        player.teleportTo(level, start.getX() + 0.5, start.getY() + 1.2, start.getZ() - 1.5, Set.of(), 0, 45, true);
+    }
+
+    private static void dig(ServerPlayer player) {
+        ServerLevel level = player.level();
         ItemStack kit = new ItemStack(ModItems.STAIRCASE_KIT.get());
         player.setItemInHand(InteractionHand.MAIN_HAND, kit);
         long before = System.nanoTime();
@@ -114,6 +139,34 @@ public final class VisualCheck {
         LogUtils.getLogger().info("VISUAL CHECK dug {} steps from {} to {} in {} ms", steps, start, step(steps - 1), millis);
         LogUtils.getLogger().info("VISUAL CHECK drops: {}", level.getEntitiesOfClass(ItemEntity.class,
                 AABB.encapsulatingFullBlocks(start, step(steps)).inflate(6)).stream().map(ItemEntity::getItem).toList());
+    }
+
+    /** Puts the player in the middle of a step, or on the bottom's level beyond the last one, with a kit in hand. */
+    private static void hold(ServerPlayer player, Item kit, int step, double height, float yaw, float pitch) {
+        BlockPos bottom = step(Math.min(step, steps - 1)).south(Math.max(0, step - steps + 1));
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(kit));
+        player.getAbilities().flying = false;
+        player.onUpdateAbilities();
+        player.teleportTo(player.level(), bottom.getX() + 0.5, bottom.getY() + height - (step >= steps ? 0.5 : 0), bottom.getZ() + 0.75, Set.of(), yaw, pitch, true);
+    }
+
+    private static void click(Minecraft minecraft) {
+        minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND, (BlockHitResult) minecraft.hitResult);
+    }
+
+    private static void checkMine(ServerPlayer player) {
+        ServerLevel level = player.level();
+        BlockPos bottom = step(steps - 1);
+        int tunnel = 0;
+        while (tunnel < 100 && level.getBlockState(bottom.south(tunnel + 1)).isAir()) {
+            tunnel++;
+        }
+        report("tunnel is 64 long, found " + tunnel, tunnel == 64);
+        int open = 0;
+        for (BlockPos pos : BlockPos.betweenClosed(bottom.offset(3, 0, 2), bottom.offset(11, 3, 10))) {
+            open += level.getBlockState(pos).isAir() || level.getBlockState(pos).is(Blocks.WALL_TORCH) ? 1 : 0;
+        }
+        report("room is open, found " + open, open == 9 * 9 * 4);
     }
 
     private static BlockPos step(int step) {

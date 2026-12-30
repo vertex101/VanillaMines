@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "T": "minecraft:torch",
+    "P": "minecraft:stone_pickaxe",
+    "C": "#minecraft:stone_crafting_materials"
+  },
+  "pattern": [
+    "TCT",
+    "CPC",
+    "TCT"
+  ],
+  "result": {
+    "id": "vanillamines:room_kit"
+  }
+}

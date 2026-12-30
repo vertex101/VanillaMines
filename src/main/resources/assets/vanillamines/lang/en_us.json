@@ -1,7 +1,13 @@
 {
   "item.vanillamines.staircase_kit": "Staircase Kit",
-  "item.vanillamines.staircase_kit.nothing_to_dig": "There is nothing to dig here",
-  "item.vanillamines.staircase_kit.not_allowed": "The staircase would go through a protected area",
+  "item.vanillamines.tunnel_kit": "Tunnel Kit",
+  "item.vanillamines.room_kit": "Mine Room Kit",
+  "message.vanillamines.nothing_to_dig": "There is nothing to dig here",
+  "message.vanillamines.not_allowed": "That would go through a protected area",
+  "message.vanillamines.needs_wall": "Use this on a wall",
+  "message.vanillamines.bedrock": "Bedrock is in the way",
   "vanillamines.configuration.flatBedrock": "Flat bedrock in new chunks",
-  "vanillamines.configuration.flatBedrock.tooltip": "Make bedrock one flat layer in newly generated chunks of the Overworld and the Nether. Chunks that already exist are never changed."
+  "vanillamines.configuration.flatBedrock.tooltip": "Make bedrock one flat layer in newly generated chunks of the Overworld and the Nether. Chunks that already exist are never changed.",
+  "vanillamines.configuration.showPreview": "Show what a kit would dig",
+  "vanillamines.configuration.showPreview.tooltip": "While holding a kit, outline what it would dig."
 }
