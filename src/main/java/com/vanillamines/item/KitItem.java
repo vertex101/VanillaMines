@@ -50,6 +50,15 @@ public abstract class KitItem extends Item {
         return InteractionResult.SUCCESS;
     }
 
+    /** The clicked block, or the ground below it if that is grass, a flower or thin snow. */
+    protected static BlockPos ground(Level level, BlockPos clicked) {
+        BlockPos ground = clicked;
+        while (level.getBlockState(ground).canBeReplaced() && ground.getY() > level.getMinY()) {
+            ground = ground.below();
+        }
+        return ground;
+    }
+
     /** The bottom of an entrance in the clicked wall: level with the floor the player is on, if the clicked block fits in that. */
     protected static BlockPos entrance(Level level, Player player, BlockPos clicked, int height) {
         BlockPos standingOn = player.getOnPos();

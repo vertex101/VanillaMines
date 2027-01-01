@@ -4,6 +4,7 @@ import com.vanillamines.VanillaMines;
 import com.vanillamines.client.DigPreview;
 import com.vanillamines.mine.Excavation;
 import com.vanillamines.mine.MineRoom;
+import com.vanillamines.mine.MinecartShaft;
 import com.vanillamines.mine.Staircase;
 import com.vanillamines.mine.Tunnel;
 import com.vanillamines.registry.ModItems;
@@ -23,9 +24,13 @@ import net.minecraft.gametest.framework.TestData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.vehicle.minecart.Minecart;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -33,8 +38,10 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
@@ -71,6 +78,11 @@ public final class KitTests {
         TESTS.put("room_in_stone", helper -> room(helper, 10000, Blocks.STONE));
         TESTS.put("room_closes_cave_walls", helper -> room(helper, 10200, Blocks.AIR));
         TESTS.put("room_keeps_water_out", helper -> room(helper, 10400, Blocks.WATER));
+        TESTS.put("shaft_ride_in_stone", helper -> shaftRide(helper, 12000, Blocks.STONE, Direction.SOUTH));
+        TESTS.put("shaft_ride_from_bumpy_bedrock", helper -> shaftRide(helper, 12800, Blocks.BEDROCK, Direction.SOUTH));
+        TESTS.put("shaft_ride_through_cave", helper -> shaftRide(helper, 12200, Blocks.AIR, Direction.NORTH));
+        TESTS.put("shaft_ride_through_lava", helper -> shaftRide(helper, 12400, Blocks.LAVA, Direction.EAST));
+        TESTS.put("shaft_ride_through_gravel", helper -> shaftRide(helper, 12600, Blocks.GRAVEL, Direction.WEST));
         TESTS.put("wall_kits_need_a_wall", KitTests::wallKitsNeedAWall);
         TESTS.put("wall_kits_stop_at_bedrock", KitTests::wallKitsStopAtBedrock);
         TESTS.put("entrance_continues_from_stairs", KitTests::entranceContinuesFromStairs);
@@ -89,7 +101,7 @@ public final class KitTests {
         var environment = event.registerEnvironment(id("default"));
         TESTS.keySet().forEach(name -> event.registerTest(id(name), new FunctionGameTestInstance(
                 ResourceKey.create(Registries.TEST_FUNCTION, id(name)),
-                new TestData<>(environment, id("test_area"), 200, 1, true))));
+                new TestData<>(environment, id("test_area"), 700, 1, true))));
     }
 
     private static void digsToBedrockEveryWay(GameTestHelper helper) {
@@ -283,6 +295,93 @@ public final class KitTests {
         });
     }
 
+    /** Rides down and back up with nothing but the buttons, through ground of stone and the given material. */
+    private static void shaftRide(GameTestHelper helper, int x, Block material, Direction direction) {
+        ServerLevel level = helper.getLevel();
+        int depth = 30;
+        BlockPos start = new BlockPos(x, SURFACE, 8);
+        BlockPos end = start.relative(direction, depth + 14).below(depth);
+        for (BlockPos pos : BlockPos.betweenClosed(start.relative(direction, -3).relative(direction.getClockWise(), -4), end.relative(direction.getClockWise(), 4))) {
+            int deep = SURFACE - pos.getY();
+            int along = Math.abs(pos.get(direction.getAxis()) - start.get(direction.getAxis()));
+            int across = Math.abs(pos.get(direction.getClockWise().getAxis()) - start.get(direction.getClockWise().getAxis()));
+            boolean rim = deep == 0 || across == 4 || along == depth + 14;
+            // Like vanilla's, thinning out over the five lowest layers.
+            boolean bump = material == Blocks.BEDROCK && depth - deep < 1 + Math.floorMod(Mth.getSeed(pos.getX(), 0, pos.getZ()) >> 8, 5);
+            Block block = deep == depth || bump ? Blocks.BEDROCK : rim || material == Blocks.BEDROCK || deep / 4 % 2 == 0 ? Blocks.STONE : material;
+            level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        }
+        for (int cx = Math.min(start.getX(), end.getX()) - 8 >> 4; cx <= Math.max(start.getX(), end.getX()) + 8 >> 4; cx++) {
+            for (int cz = Math.min(start.getZ(), end.getZ()) - 8 >> 4; cz <= Math.max(start.getZ(), end.getZ()) + 8 >> 4; cz++) {
+                level.setChunkForced(cx, cz, true);
+            }
+        }
+
+        // Old rails where a side stair goes, below one, and at the side of the station.
+        BlockPos side = start.relative(direction, MinecartShaft.TOP_STATION).relative(direction.getClockWise());
+        for (BlockPos rail : List.of(side.relative(direction, 5).below(5), side.relative(direction, 11).below(12), side.relative(direction, -1).above())) {
+            level.setBlock(rail.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+            level.setBlock(rail, Blocks.RAIL.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE);
+        }
+
+        Excavation shaft = MinecartShaft.plan(level, start, direction);
+        // The rail on the last step is right above the bedrock.
+        int slope = shaft.length();
+        helper.assertTrue(material == Blocks.BEDROCK ? slope >= depth - 5 : slope == depth, "slope, is " + slope);
+        shaft.dig(Vec3.atCenterOf(start.above(2)));
+        BlockPos top = start.relative(direction).above();
+        BlockPos bottom = start.relative(direction, MinecartShaft.TOP_STATION + slope + 3).below(slope - 1);
+        Minecart[] cart = new Minecart[1];
+        var cow = EntityTypes.COW.create(level, EntitySpawnReason.COMMAND);
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    cart[0] = level.getEntitiesOfClass(Minecart.class, new AABB(top)).getFirst();
+                    var rider = EntityTypes.ARMOR_STAND.create(level, EntitySpawnReason.COMMAND);
+                    rider.setPos(cart[0].position());
+                    level.addFreshEntity(rider);
+                    helper.assertTrue(rider.startRiding(cart[0], true, true), "rider gets in");
+                    // Blocks the first try.
+                    cow.setPos(Vec3.atBottomCenterOf(start.relative(direction, MinecartShaft.TOP_STATION)).add(0, 0.6, 0));
+                    cow.setNoAi(true);
+                    level.addFreshEntity(cow);
+                    press(helper, top.relative(direction, -1).above());
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    helper.assertTrue(cart[0].position().distanceTo(Vec3.atCenterOf(top)) < 1.5, "cow in the way");
+                    cow.discard();
+                    press(helper, top.relative(direction, -1).above());
+                })
+                .thenWaitUntil(() -> arrived(helper, cart[0], bottom))
+                .thenIdle(30)
+                .thenExecute(() -> {
+                    arrived(helper, cart[0], bottom);
+                    press(helper, bottom.relative(direction).above());
+                })
+                .thenWaitUntil(() -> arrived(helper, cart[0], top))
+                .thenExecute(() -> {
+                    helper.assertTrue(cart[0].isVehicle(), "rider is still in");
+                    int rails = 0;
+                    for (BlockPos pos : BlockPos.betweenClosed(top, bottom)) {
+                        rails += level.getBlockState(pos).getBlock() instanceof BaseRailBlock ? 1 : 0;
+                    }
+                    helper.assertValueEqual(rails, slope + 5, "rails");
+                })
+                .thenSucceed();
+    }
+
+    private static void press(GameTestHelper helper, BlockPos button) {
+        BlockState state = helper.getLevel().getBlockState(button);
+        helper.assertTrue(state.is(Blocks.STONE_BUTTON), "button at the station, found " + state);
+        ((ButtonBlock) state.getBlock()).press(state, helper.getLevel(), button, null);
+    }
+
+    private static void arrived(GameTestHelper helper, Minecart cart, BlockPos station) {
+        helper.assertTrue(cart.blockPosition().equals(station) && cart.getDeltaMovement().horizontalDistance() < 0.001,
+                "cart at " + station + ", is at " + cart.blockPosition() + " moving " + cart.getDeltaMovement());
+    }
+
     private static void wallKitsNeedAWall(GameTestHelper helper) {
         BlockPos front = wall(helper, 11000, Blocks.STONE, 12);
         for (Item kit : List.of(ModItems.TUNNEL_KIT.get(), ModItems.ROOM_KIT.get())) {
@@ -339,6 +438,10 @@ public final class KitTests {
         pickaxe.setDamageValue(50);
         crafts(helper, ModItems.STAIRCASE_KIT.get(), torch, pickaxe, torch, stone, stone, stone, stone, stone, stone);
         crafts(helper, ModItems.TUNNEL_KIT.get(), stone, stone, stone, torch, pickaxe, torch, stone, stone, stone);
+        ItemStack iron = new ItemStack(Items.IRON_INGOT);
+        ItemStack gold = new ItemStack(Items.GOLD_INGOT);
+        ItemStack redstone = new ItemStack(Items.REDSTONE);
+        crafts(helper, ModItems.SHAFT_KIT.get(), iron, pickaxe, iron, gold, new ItemStack(Items.MINECART), gold, redstone, stone, redstone);
         crafts(helper, ModItems.ROOM_KIT.get(), torch, stone, torch, stone, pickaxe, stone, torch, stone, torch);
         helper.succeed();
     }

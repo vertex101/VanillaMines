@@ -41,29 +41,11 @@ public final class Staircase {
         staircase.torchLine(rightTorches, right);
         staircase.torchLine(leftTorches, right.getOpposite());
         staircase.length(rightTorches.size());
-        staircase.outline(slope(start, direction, rightTorches.size()));
-        return rightTorches.isEmpty() ? staircase.problem("nothing_to_dig") : staircase;
-    }
-
-    /** A slanted box along the steps. Outlining over a hundred steps one by one would hide everything behind the lines. */
-    private static List<Excavation.Line> slope(BlockPos start, Direction direction, int steps) {
-        Vec3 down = new Vec3(direction.getStepX(), -1, direction.getStepZ()).scale(steps);
-        Vec3 up = new Vec3(0, HEADROOM, 0);
-        Vec3 right = Vec3.atLowerCornerOf(direction.getClockWise().getUnitVec3i());
-        // The middle of the edge where the first stair meets the ground in front of it.
+        // From the edge where the first stair meets the ground in front of it.
         Vec3 front = Vec3.atCenterOf(start).add(-0.5 * direction.getStepX(), 0.5, -0.5 * direction.getStepZ());
-        Vec3[] corners = {
-                front.add(right.scale(-SIDE - 0.5)), front.add(right.scale(SIDE + 0.5)),
-                front.add(right.scale(SIDE + 0.5)).add(up), front.add(right.scale(-SIDE - 0.5)).add(up)};
-        List<Excavation.Line> lines = new ArrayList<>();
-        for (int index = 0; index < corners.length; index++) {
-            Vec3 corner = corners[index];
-            Vec3 next = corners[(index + 1) % corners.length];
-            lines.add(new Excavation.Line(corner, next));
-            lines.add(new Excavation.Line(corner, corner.add(down)));
-            lines.add(new Excavation.Line(corner.add(down), next.add(down)));
-        }
-        return lines;
+        Vec3 down = new Vec3(direction.getStepX(), -1, direction.getStepZ()).scale(staircase.length());
+        staircase.outlineAlong(List.of(front, front.add(down)), right, SIDE + 0.5, HEADROOM);
+        return rightTorches.isEmpty() ? staircase.problem("nothing_to_dig") : staircase;
     }
 
     private static boolean canAddStep(Excavation staircase, BlockPos middle, Direction right) {

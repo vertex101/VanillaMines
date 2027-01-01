@@ -77,6 +77,13 @@ neoForge {
             systemProperty 'vanillamines.visualCheck', 'true'
         }
 
+        // Rides a minecart shaft to bedrock and back in a normal world, saves screenshots to run/shaft/screenshots, then exits.
+        shaftCheck {
+            client()
+            gameDirectory = project.file("run/shaft")
+            systemProperty 'vanillamines.shaftCheck', 'true'
+        }
+
         // Uses a kit in a normal world, saves pictures for the store pages to run/gallery/screenshots, then exits.
         gallery {
             client()

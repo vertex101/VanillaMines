@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 (2026-12-31)
+
+- **Minecart Shaft Kit:** right-click the ground to dig a sloped shaft down to bedrock with a minecart track already laid and stairs on both sides. A minecart waits at the top. Press the button to ride down, and the button at the bottom to ride back up.
+- The track is powered all the way, so you need no fuel or wiring.
+- Like the other kits, it has torches and a preview, keeps out water and lava, and brings you ores and chests.
+- **Recipe:** a minecart, a stone pickaxe, 2 iron ingots, 2 gold ingots, 2 redstone dust and 1 cobblestone.
+
 ## 0.2.0 (2026-12-30)
 
 - **Tunnel Kit:** right-click a wall to dig a straight tunnel, 3 wide, 3 tall and 64 long, with torches and a floor across caves. At the bottom of a staircase it carries on level with the last stair.

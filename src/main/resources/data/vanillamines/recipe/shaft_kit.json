@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "I": "#c:ingots/iron",
+    "G": "#c:ingots/gold",
+    "R": "#c:dusts/redstone",
+    "P": "minecraft:stone_pickaxe",
+    "M": "minecraft:minecart",
+    "C": "#minecraft:stone_crafting_materials"
+  },
+  "pattern": [
+    "IPI",
+    "GMG",
+    "RCR"
+  ],
+  "result": {
+    "id": "vanillamines:shaft_kit"
+  }
+}

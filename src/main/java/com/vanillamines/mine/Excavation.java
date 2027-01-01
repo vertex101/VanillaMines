@@ -11,9 +11,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
+import net.minecraft.world.entity.vehicle.minecart.Minecart;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -44,9 +49,12 @@ public final class Excavation {
     private final Set<BlockPos> open = new LinkedHashSet<>();
     private final Map<BlockPos, Direction> stairs = new LinkedHashMap<>();
     private final Set<BlockPos> solid = new LinkedHashSet<>();
+    private final Set<BlockPos> supports = new LinkedHashSet<>();
+    private final Map<BlockPos, BlockState> fixtures = new LinkedHashMap<>();
     private final List<TorchLine> torchLines = new ArrayList<>();
     private final Map<BlockPos, Direction> torches = new LinkedHashMap<>();
     private List<Line> outline = List.of();
+    private @Nullable BlockPos minecart;
     private int length;
     private @Nullable String problem;
 
@@ -73,6 +81,21 @@ public final class Excavation {
         solid.add(pos);
     }
 
+    /** Must be a whole block that carries rails and redstone power. Anything less is replaced. */
+    void support(BlockPos pos) {
+        supports.add(pos);
+    }
+
+    /** Placed exactly like this once everything is dug, in the order they were added. */
+    void fixture(BlockPos pos, BlockState state) {
+        fixtures.put(pos, state);
+    }
+
+    /** Puts a minecart on the rail there. */
+    void minecart(BlockPos pos) {
+        minecart = pos;
+    }
+
     void removeDugFromSolid() {
         solid.removeAll(dugBlocks());
     }
@@ -94,8 +117,31 @@ public final class Excavation {
         return this;
     }
 
-    void outline(List<Line> outline) {
-        this.outline = outline;
+    /**
+     * Simplifies the preview to a passage along these points, which are in the middle of the floor.
+     * Outlining over a hundred steps one by one would hide everything behind the lines.
+     */
+    void outlineAlong(List<Vec3> floor, Direction right, double halfWidth, double height) {
+        Vec3 side = Vec3.atLowerCornerOf(right.getUnitVec3i()).scale(halfWidth);
+        Vec3 up = new Vec3(0, height, 0);
+        List<Line> lines = new ArrayList<>();
+        for (int index = 0; index < floor.size(); index++) {
+            Vec3 left = floor.get(index).subtract(side);
+            Vec3 rightEdge = floor.get(index).add(side);
+            lines.add(new Line(left, rightEdge));
+            lines.add(new Line(left.add(up), rightEdge.add(up)));
+            if (index == 0 || index == floor.size() - 1) {
+                lines.add(new Line(left, left.add(up)));
+                lines.add(new Line(rightEdge, rightEdge.add(up)));
+            }
+            if (index > 0) {
+                Vec3 back = floor.get(index - 1).subtract(floor.get(index));
+                for (Vec3 corner : List.of(left, rightEdge, left.add(up), rightEdge.add(up))) {
+                    lines.add(new Line(corner.add(back), corner));
+                }
+            }
+        }
+        outline = lines;
     }
 
     /** A simplified shape for the preview, or empty to outline the dug blocks exactly. */
@@ -141,6 +187,22 @@ public final class Excavation {
             Block block = isDeep(pos) ? Blocks.COBBLED_DEEPSLATE_STAIRS : Blocks.COBBLESTONE_STAIRS;
             level.setBlockAndUpdate(pos, block.defaultBlockState().setValue(StairBlock.FACING, highSide));
         });
+        for (BlockPos pos : supports) {
+            BlockState state = level.getBlockState(pos);
+            if (!state.isRedstoneConductor(level, pos) || !state.isFaceSturdy(level, pos, Direction.UP) || state.getBlock() instanceof Fallable) {
+                clear(server, pos, dropsAt);
+                placeStone(pos);
+            }
+        }
+        // Without updates: rails would bend towards whatever is there while the track is only half built.
+        fixtures.forEach((pos, state) -> level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE));
+        if (minecart != null) {
+            Minecart cart = AbstractMinecart.createMinecart(level, minecart.getX() + 0.5, minecart.getY() + 0.0625, minecart.getZ() + 0.5,
+                    EntityTypes.MINECART, EntitySpawnReason.DISPENSER, new ItemStack(Items.MINECART), null);
+            if (cart != null) {
+                level.addFreshEntity(cart);
+            }
+        }
         torchLines.forEach(this::placeTorches);
         torches.forEach(this::placeTorch);
     }

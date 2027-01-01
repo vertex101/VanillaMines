@@ -102,7 +102,7 @@ public final class VisualCheck {
         }
     }
 
-    private static void createWorld(Minecraft minecraft) {
+    static void createWorld(Minecraft minecraft) {
         minecraft.createWorldOpenFlows().createFreshLevel(
                 "visual_check_" + System.currentTimeMillis(),
                 new LevelSettings("Visual check", GameType.CREATIVE,
@@ -248,7 +248,7 @@ public final class VisualCheck {
         return count;
     }
 
-    private static void report(String check, boolean passed) {
+    static void report(String check, boolean passed) {
         LogUtils.getLogger().info("VISUAL CHECK {}: {}", check, passed ? "PASSED" : "FAILED");
     }
 
@@ -258,12 +258,12 @@ public final class VisualCheck {
         player.teleportTo(player.level(), pos.getX() + 0.5, pos.getY() + height, pos.getZ() + 0.5 + back, Set.of(), 0.0F, pitch, true);
     }
 
-    private static void onServer(Minecraft minecraft, java.util.function.Consumer<ServerPlayer> action) {
+    static void onServer(Minecraft minecraft, java.util.function.Consumer<ServerPlayer> action) {
         var server = minecraft.getSingleplayerServer();
         server.execute(() -> action.accept(server.getPlayerList().getPlayers().getFirst()));
     }
 
-    private static void shoot(Minecraft minecraft, String name) {
+    static void shoot(Minecraft minecraft, String name) {
         Screenshot.grab(minecraft.gameDirectory, name + ".png", minecraft.gameRenderer.mainRenderTarget(), 1, message -> {});
     }
 }

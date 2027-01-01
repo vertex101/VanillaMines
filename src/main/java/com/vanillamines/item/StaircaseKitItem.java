@@ -15,11 +15,6 @@ public class StaircaseKitItem extends KitItem {
 
     @Override
     public Excavation plan(Level level, Player player, BlockPos clicked, Direction face) {
-        BlockPos ground = clicked;
-        // Grass, flowers and thin snow: start in the ground below them.
-        while (level.getBlockState(ground).canBeReplaced() && ground.getY() > level.getMinY()) {
-            ground = ground.below();
-        }
-        return Staircase.plan(level, ground, player.getDirection());
+        return Staircase.plan(level, ground(level, clicked), player.getDirection());
     }
 }
