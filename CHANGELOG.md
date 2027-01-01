@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 (2027-01-01)
+
+- **Budding amethyst:** mine it with a Silk Touch pickaxe to pick it up and place it where you like. Without Silk Touch it still drops nothing.
+- **Amethyst shards back:** craft a Block of Amethyst into the 4 shards it was made from.
+
 ## 0.3.0 (2026-12-31)
 
 - **Minecart Shaft Kit:** right-click the ground to dig a sloped shaft down to bedrock with a minecart track already laid and stairs on both sides. A minecart waits at the top. Press the button to ride down, and the button at the bottom to ride back up.

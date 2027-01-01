@@ -25,6 +25,11 @@ If the kit says bedrock is in the way, start higher up: the track needs room for
 ## Flat bedrock
 Bedrock is one flat layer in the Overworld and on the floor and roof of the Nether. Only newly generated chunks are affected, and superflat worlds are left alone. Turn it off with `flatBedrock` in `config/vanillamines-local.toml`, or with the Config button in the Mods menu.
 
+## Amethyst
+A pickaxe with Silk Touch drops budding amethyst, so you can move it and grow crystals at home. Without Silk Touch it drops nothing, as in vanilla. The kits don't collect it.
+
+A Block of Amethyst can be crafted back into 4 amethyst shards.
+
 ## Commands
 - `gradlew runClient`: start the game with the mod
 - `gradlew runGameTestServer`: run the in-game tests

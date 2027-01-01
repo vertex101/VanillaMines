@@ -18,6 +18,8 @@ No more digging straight down or running out of torches halfway. Craft a **Stair
 - **Water and lava stay out.** Anything next to the kit's path that could flow in is walled off, and loose sand or gravel in the ceiling is replaced.
 - **You get the ores.** Ores in the way drop at your feet. So do chests and other containers, with everything inside them.
 - **Flat bedrock.** Newly generated chunks have one flat layer of bedrock in the Overworld, and on the floor and roof of the Nether. You can turn this off.
+- **Movable budding amethyst.** Mine it with a Silk Touch pickaxe to take it home and grow crystals there.
+- **Amethyst blocks turn back into shards.** Put a Block of Amethyst in a crafting grid to get its 4 shards back.
 
 ## Getting started
 
@@ -60,7 +62,7 @@ Open the Mods menu, choose Vanilla Mines and click Config, or edit the files in 
 - The minecart shaft needs no fuel or wiring. It comes with one minecart, which stays where you leave it.
 - Kits dig through anything breakable in their path, including buildings, so check the outline first.
 - A Mine Room Kit also closes openings to your own tunnels, except at its doorway.
-- Stone, dirt and other plain blocks are not dropped.
+- Stone, dirt and other plain blocks are not dropped. Neither is budding amethyst, so mine that by hand with Silk Touch before you dig through a geode.
 - Where a staircase, shaft or tunnel passes through a cave, its sides stay open to the cave.
 - Spawn protection and the world border are respected. Land claims from other mods are not checked.
 

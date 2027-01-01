@@ -37,6 +37,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.Block;
@@ -86,6 +88,8 @@ public final class KitTests {
         TESTS.put("wall_kits_need_a_wall", KitTests::wallKitsNeedAWall);
         TESTS.put("wall_kits_stop_at_bedrock", KitTests::wallKitsStopAtBedrock);
         TESTS.put("entrance_continues_from_stairs", KitTests::entranceContinuesFromStairs);
+        TESTS.put("budding_amethyst_needs_silk_touch", KitTests::buddingAmethystNeedsSilkTouch);
+        TESTS.put("amethyst_block_gives_shards_back", KitTests::amethystBlockGivesShardsBack);
         TESTS.put("preview_outlines", KitTests::previewOutlines);
     }
 
@@ -430,6 +434,34 @@ public final class KitTests {
         helper.succeed();
     }
 
+    private static void buddingAmethystNeedsSilkTouch(GameTestHelper helper) {
+        List<ItemStack> drops = buddingAmethystDrops(helper, Items.IRON_PICKAXE, Enchantments.SILK_TOUCH);
+        helper.assertTrue(drops.size() == 1 && drops.getFirst().is(Items.BUDDING_AMETHYST) && drops.getFirst().getCount() == 1,
+                "silk touch drops one budding amethyst, not " + drops);
+        helper.assertTrue(buddingAmethystDrops(helper, Items.IRON_PICKAXE, Enchantments.FORTUNE).isEmpty(), "fortune drops nothing");
+        helper.assertTrue(buddingAmethystDrops(helper, Items.IRON_PICKAXE, null).isEmpty(), "a plain pickaxe drops nothing");
+        helper.assertTrue(buddingAmethystDrops(helper, Items.AIR, null).isEmpty(), "a bare hand drops nothing");
+        helper.succeed();
+    }
+
+    private static List<ItemStack> buddingAmethystDrops(GameTestHelper helper, Item item, ResourceKey<Enchantment> enchantment) {
+        ServerLevel level = helper.getLevel();
+        ItemStack tool = new ItemStack(item);
+        if (enchantment != null) {
+            tool.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(enchantment), 1);
+        }
+        return Block.getDrops(Blocks.BUDDING_AMETHYST.defaultBlockState(), level, helper.absolutePos(BlockPos.ZERO), null, null, tool);
+    }
+
+    private static void amethystBlockGivesShardsBack(GameTestHelper helper) {
+        ItemStack shard = new ItemStack(Items.AMETHYST_SHARD);
+        ItemStack block = craft(helper, CraftingInput.of(2, 2, List.of(shard, shard, shard, shard)));
+        helper.assertTrue(block.is(Items.AMETHYST_BLOCK) && block.getCount() == 1, "4 shards make one block, not " + block);
+        ItemStack shards = craft(helper, CraftingInput.of(1, 1, List.of(block)));
+        helper.assertTrue(shards.is(Items.AMETHYST_SHARD) && shards.getCount() == 4, "a block gives 4 shards back, not " + shards);
+        helper.succeed();
+    }
+
     private static void recipeCrafts(GameTestHelper helper) {
         ItemStack torch = new ItemStack(Items.TORCH);
         ItemStack stone = new ItemStack(Items.COBBLESTONE);
@@ -447,9 +479,13 @@ public final class KitTests {
     }
 
     private static void crafts(GameTestHelper helper, Item result, ItemStack... grid) {
-        var input = CraftingInput.of(3, 3, List.of(grid));
-        var recipe = helper.getLevel().recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel());
-        helper.assertTrue(recipe.isPresent() && recipe.get().value().assemble(input).is(result), "recipe makes " + result);
+        helper.assertTrue(craft(helper, CraftingInput.of(3, 3, List.of(grid))).is(result), "recipe makes " + result);
+    }
+
+    /** What the crafting grid makes, or an empty stack. */
+    private static ItemStack craft(GameTestHelper helper, CraftingInput input) {
+        return helper.getLevel().recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
+                .map(recipe -> recipe.value().assemble(input)).orElse(ItemStack.EMPTY);
     }
 
     /** Uses one of two kits on the top of a block, looking south. */
